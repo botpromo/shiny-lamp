@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>East Win Demo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;background:#070b18;color:#fff;font-family:Arial}
+.hidden{display:none}
+.page{max-width:430px;margin:auto;padding:15px;padding-bottom:90px}
+.card{background:#020617;border:1px solid #1f2937;border-radius:14px;padding:14px;margin-bottom:12px}
+input,button{width:100%;padding:12px;margin-top:8px;border-radius:10px;border:none}
+input{background:#020617;color:#fff;border:1px solid #1f2937}
+button{background:#2563eb;color:#fff;font-weight:bold}
+.colors{display:flex;gap:8px}
+.green{background:#16a34a}
+.red{background:#dc2626}
+.violet{background:#7c3aed}
+.timer{font-size:40px;text-align:center;margin:10px 0}
+.nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#020617;border-top:1px solid #1f2937}
+.nav div{flex:1;text-align:center;padding:10px;color:#9ca3af}
+.nav .active{color:#38bdf8}
+.circle{width:10px;height:10px;border-radius:50%;display:inline-block;margin-left:6px}
+.popup{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center}
+.pop{background:#020617;padding:20px;border-radius:14px;text-align:center}
+.win{background:#16a34a}
+.loss{background:#dc2626}
+.logo{text-align:center;font-weight:900;font-size:20px;margin-bottom:10px}
+img{width:100%;border-radius:12px}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="page" id="login">
+<div class="logo">EAST WIN</div>
+<img src="https://radare.arzfun.com/api/tg/photo?id=AgACAgUAAxkBAAELxIhpXQok1nKfbCCL39daMgeWijSpjwACeAxrGxvs6VY3A-Sg6kKNaQEAAwIAA3gAAzgE">
+<input id="lph" placeholder="Phone">
+<input id="lpw" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<p onclick="showReg()">Create account</p>
+</div>
+
+<!-- REGISTER -->
+<div class="page hidden" id="register">
+<div class="logo">EAST WIN</div>
+<img src="https://radare.arzfun.com/api/tg/photo?id=AgACAgUAAxkBAAELxIhpXQok1nKfbCCL39daMgeWijSpjwACeAxrGxvs6VY3A-Sg6kKNaQEAAwIAA3gAAzgE">
+<input id="rph" placeholder="Phone">
+<input id="rpw" type="password" placeholder="Create password">
+<button onclick="register()">Register</button>
+<p onclick="showLogin()">Back to login</p>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+
+<div class="page" id="game">
+<div class="card">
+Wallet ₹<b id="bal">0</b><br>
+Period: <b id="period"></b>
+</div>
+
+<div class="timer" id="timer">60</div>
+
+<div class="colors">
+<button class="green" onclick="pick('Green')">GREEN</button>
+<button class="violet" onclick="pick('Violet')">VIOLET</button>
+<button class="red" onclick="pick('Red')">RED</button>
+</div>
+
+<input id="amt" value="5">
+<button id="betBtn" class="hidden" onclick="bet()">BET NOW</button>
+
+<div class="card" id="history"></div>
+</div>
+
+<div class="page hidden" id="wallet">
+<div class="card">
+<h3>Deposit</h3>
+<input id="depAmt" placeholder="Enter amount">
+<button onclick="goDeposit()">Next</button>
+
+<h3>Withdraw</h3>
+<input id="wdAmt" placeholder="Enter amount">
+<input id="upi" placeholder="Enter UPI ID">
+<button onclick="withdraw()">Withdraw</button>
+</div>
+</div>
+
+<div class="page hidden" id="profile">
+<div class="card">
+UID: <b id="uid"></b><br>
+Username: <b id="uname"></b><br>
+<button onclick="logout()">Logout</button>
+</div>
+</div>
+
+<div class="nav">
+<div class="active" onclick="nav('game',this)">Game</div>
+<div onclick="nav('wallet',this)">Wallet</div>
+<div onclick="nav('profile',this)">Profile</div>
+</div>
+</div>
+
+<div class="popup" id="popup"><div class="pop" id="pop"></div></div>
+
+<script>
+let users=JSON.parse(localStorage.users||"{}"),cu=null;
+let pickC=null,betObj=null,time=60;
+
+function showReg(){login.classList.add("hidden");register.classList.remove("hidden")}
+function showLogin(){register.classList.add("hidden");login.classList.remove("hidden")}
+
+function register(){
+if(users[rph.value])return alert("Exists");
+users[rph.value]={p:rpw.value,b:5,h:[],uid:"UID"+Date.now(),u:"User"+Math.floor(Math.random()*9999)};
+localStorage.users=JSON.stringify(users);showLogin();
+}
+
+function login(){
+let u=users[lph.value];
+if(!u||u.p!=lpw.value)return alert("Invalid");
+cu=lph.value;login.classList.add("hidden");app.classList.remove("hidden");load();
+}
+
+function load(){
+let u=users[cu];
+bal.innerText=u.b;uid.innerText=u.uid;uname.innerText=u.u;render();
+}
+
+function pick(c){pickC=c;betBtn.classList.remove("hidden")}
+function bet(){
+let u=users[cu],a=+amt.value;
+if(u.b<a)return alert("Low balance");
+u.b-=a;betObj={c:pickC,a};save();msg("Bet Successfully");
+betBtn.classList.add("hidden");
+}
+
+function end(){
+let colors=["Green","Red","Violet"];
+let r=colors[new Date().getSeconds()%3];
+let u=users[cu];
+if(betObj){
+if(betObj.c==r){u.b+=betObj.a*2;msg("YOU WIN ₹"+betObj.a*2,"win")}
+else msg("Sorry You Lost","loss");
+betObj=null;
+}
+let dot=r=="Green"?"#16a34a":r=="Red"?"#dc2626":"#7c3aed";
+u.h.unshift({p:period.innerText,r,dot});
+save();
+}
+
+function render(){
+let h=users[cu].h,html="<b>Result History</b>";
+h.slice(0,10).forEach(x=>{
+html+=`<div>${x.p} - ${x.r}<span class="circle" style="background:${x.dot}"></span></div>`;
+});
+history.innerHTML=html;
+bal.innerText=users[cu].b;
+}
+
+function goDeposit(){
+let a=+depAmt.value;
+let utr=prompt("Pay to 8011939582@ibl\nEnter UTR");
+if(!utr)return;
+users[cu].b+=a;save();alert("Deposit Success");
+}
+
+function withdraw(){
+let a=+wdAmt.value;
+if(a<110)return alert("Minimum 110");
+if(users[cu].b<a)return alert("Low balance");
+if(!upi.value)return alert("Enter UPI");
+users[cu].b-=a;save();
+alert("Withdrawal success. Within 3 hours, your withdrawal will be processed.");
+}
+
+function save(){localStorage.users=JSON.stringify(users);load()}
+function msg(t,c){pop.className="pop "+(c||"");pop.innerText=t;popup.style.display="flex";setTimeout(()=>popup.style.display="none",1500)}
+function nav(p,e){document.querySelectorAll(".page").forEach(x=>x.classList.add("hidden"));document.getElementById(p).classList.remove("hidden");document.querySelectorAll(".nav div").forEach(x=>x.classList.remove("active"));e.classList.add("active")}
+function logout(){location.reload()}
+
+setInterval(()=>{
+timer.innerText=--time;
+if(time<=0){time=60;updatePeriod();end();}
+},1000);
+
+function updatePeriod(){
+let d=new Date();period.innerText=d.toISOString().slice(0,10).replace(/-/g,"")+(d.getHours()*60+d.getMinutes());
+}
+updatePeriod();
+</script>
+</body>
+</html>
